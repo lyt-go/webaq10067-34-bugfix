@@ -24,6 +24,9 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
     { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "请求编号": "WATE-0002", "资源路径": "/static/product-gallery.js", "耗时毫秒": 8200, "登记编号": "WATE-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "长耗时脚本加载" },
     { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0003", "资源路径": "/api/search/query", "耗时毫秒": 220, "登记编号": "WATE-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "搜索API调用" },
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0004", "资源路径": "/static/font-roboto.woff2", "耗时毫秒": 450, "登记编号": "WATE-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "字体资源加载" },
+    { "id": 5, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0005", "资源路径": "/desk.html", "耗时毫秒": 118, "登记编号": "WATE-0005", "负责人": "ops-liulan", "生效版本": "1.2.3", "附注": "现场路线图册首开请求；第一份生产观察只证实图册首开" },
+    { "id": 6, "status": "待确认", "pending": true, "abnormal": false, "请求编号": "WATE-0006", "资源路径": "/profile.js", "耗时毫秒": "", "登记编号": "WATE-0006", "负责人": "ops-liulan", "生效版本": "1.2.3", "附注": "沿线剖面分片（北坡/山脊/东谷）动态导入，采集时请求仍在进行中" },
+    { "id": 7, "status": "已确认", "pending": false, "abnormal": false, "请求编号": "WATE-0007", "资源路径": "/profile.js", "耗时毫秒": 205, "登记编号": "WATE-0007", "负责人": "ops-liulan", "生效版本": "11.2.3", "附注": "另一发行11.2.3的同路径剖面分片生产样本，与1.2.3复验并发" },
   ],
   "scriptcost": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "脚本路径": "/static/vendor.js", "解析耗时": 85, "执行耗时": 320, "登记编号": "SCRI-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "基础库脚本" },
@@ -96,12 +99,14 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
     { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "报告标题": "商品详情页性能专项", "覆盖版本": "1.2.1", "生成时刻": "2025-11-25", "登记编号": "REPO-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "详情页异常分析" },
     { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "报告标题": "搜索功能性能优化报告", "覆盖版本": "1.3.0", "生成时刻": "2025-11-28", "登记编号": "REPO-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "搜索优化对比" },
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "报告标题": "静态页面性能基线报告", "覆盖版本": "1.3.0", "生成时刻": "2025-12-01", "登记编号": "REPO-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "静态页基线建立" },
+    { "id": 5, "status": "已确认", "pending": false, "abnormal": true, "报告标题": "1.2.3发行性能复测报告（错用证据旧记录）", "覆盖版本": "1.2.3", "生成时刻": "2026-12-08", "登记编号": "REPO-0005", "负责人": "ops-liulan", "生效版本": "1.2.3", "附注": "事故旧记录：当时浏览器只有相近基线11.2.3，旧字符串包含逻辑错把它当作1.2.3证据而发布；修复后保留供下载核对，后来补证不追溯改写当时结论" },
   ],
   "baseline": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "基线版本": "1.2.0", "测量指标": "FCP", "基线数值": "1500", "登记编号": "BASE-0001", "负责人": "zhangsan", "生效版本": "1.2.0", "附注": "FCP基线1500ms" },
     { "id": 2, "status": "待确认", "pending": true, "abnormal": true, "基线版本": "1.2.1", "测量指标": "LCP", "基线数值": "6500", "登记编号": "BASE-0002", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "LCP过高需优化" },
     { "id": 3, "status": "已确认", "pending": false, "abnormal": false, "基线版本": "1.3.0", "测量指标": "CLS", "基线数值": "0.05", "登记编号": "BASE-0003", "负责人": "lisi", "生效版本": "1.3.0", "附注": "CLS基线合格" },
     { "id": 4, "status": "已确认", "pending": false, "abnormal": false, "基线版本": "1.3.0", "测量指标": "TTI", "基线数值": "3200", "登记编号": "BASE-0004", "负责人": "wangwu", "生效版本": "1.3.0", "附注": "TTI基线可优化空间" },
+    { "id": 5, "status": "已确认", "pending": false, "abnormal": false, "基线版本": "11.2.3", "测量指标": "图册首开耗时", "基线数值": "128", "登记编号": "BASE-0005", "负责人": "ops-liulan", "生效版本": "11.2.3", "附注": "另一发行11.2.3的生产基线；与1.2.3仅为相近字符串（包含1.2.3子串），不得充当1.2.3的发行证据" },
   ],
   "compare": [
     { "id": 1, "status": "草稿", "pending": true, "abnormal": false, "基准剖面": "首页首屏性能剖面", "目标剖面": "商品详情页面试剖", "差异比率": "12.5", "登记编号": "COMP-0001", "负责人": "zhangsan", "生效版本": "1.2.1", "附注": "首页vs详情页" },

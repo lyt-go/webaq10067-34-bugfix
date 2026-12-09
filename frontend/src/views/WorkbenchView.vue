@@ -106,6 +106,8 @@
       </ul>
     </div>
 
+    <RetestPanel v-if="meta.key === 'baseline' || meta.key === 'report'" :module-key="meta.key" />
+
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
@@ -146,6 +148,7 @@ import {
   resetModule as resetModuleService,
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
+import RetestPanel from '@/components/RetestPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -240,7 +243,9 @@ async function resetModule() {
   errorMessage.value = ''
   if (!confirm(`确认重置${meta.name}所有数据？`)) return
   try {
-    resetModuleService(meta.key)
+    const result = await resetModuleService(meta.key)
+    void result
+    notifyRetestPanel()
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '重置失败'
@@ -258,6 +263,7 @@ async function submitCreate() {
   errorMessage.value = ''
   try {
     const result = await createEntry(meta.key, createValues.value)
+    notifyRetestPanel()
     if (!result.ok) throw new Error(result.message)
     showCreate.value = false
     await reload()
@@ -268,10 +274,18 @@ async function submitCreate() {
   }
 }
 
+function notifyRetestPanel() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('perf:data-changed'))
+  }
+}
+
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
     const result = await applyAction(meta.key, Number(row.id), action)
+    // 即使动作被门禁拦截，服务层也可能写入了审计（如发布拦截留痕），通知复测面板刷新
+    notifyRetestPanel()
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {

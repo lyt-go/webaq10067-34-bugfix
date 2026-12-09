@@ -1,5 +1,13 @@
 import type { EntryRow } from '@/data/types'
 import { listRows } from '@/data/local-store'
+import {
+  canonicalRelease,
+  evidenceMatchesAdopted,
+  findLookalikeReleases,
+  resolveAdoptedRelease,
+  type AdoptedRelease,
+  type LookalikeRelease,
+} from './release'
 
 export const MODULE = 'report'
 export const ENTITY = '性能报告'
@@ -40,16 +48,106 @@ export function validateCrossModule(values: Record<string, string>): string[] {
   const issues: string[] = []
   const version = (values['覆盖版本'] || '').trim()
   if (version) {
+    // 用与发布门禁一致的发行身份解析（严格版本精确匹配；历史 1.2.x 走组件前缀兼容）。
+    const adopted = resolveAdoptedRelease(values as Record<string, unknown>)
     const baselines = listRows('baseline')
-    if (baselines.length && !baselines.some(row => String(row['基线版本'] || '').includes(version))) {
-      issues.push(`覆盖版本"${version}"在性能基线模块中未找到`)
+    const baselineHits = baselines.filter((row) => evidenceMatchesAdopted(adopted, row['基线版本']))
+    if (baselines.length && !baselineHits.length) {
+      const lookalikes = findLookalikeReleases(adopted.release || version, baselines.map((row) => ({ version: row['基线版本'] })))
+      if (lookalikes.length) {
+        issues.push(
+          `覆盖版本"${version}"在性能基线模块中未找到精确一致版本；检测到相近版本${lookalikes
+            .map((item) => `"${item.version}"`)
+            .join('、')}，相近字符串不能冒充同一发行`,
+        )
+      } else {
+        issues.push(`覆盖版本"${version}"在性能基线模块中未找到精确一致的基线版本`)
+      }
     }
     const profiles = listRows('profile')
-    if (profiles.length && !profiles.some(row => String(row['生效版本'] || '').includes(version))) {
-      issues.push(`覆盖版本"${version}"在剖析剖面模块中未找到`)
+    const profileHits = profiles.filter((row) => evidenceMatchesAdopted(adopted, row['生效版本']))
+    if (profiles.length && !profileHits.length) {
+      issues.push(`覆盖版本"${version}"在剖析剖面模块中未找到同一发行（精确版本）的剖面`)
     }
   }
   return issues
+}
+
+export interface ReportEvidenceCheck {
+  adopted: AdoptedRelease
+  baselineHits: EntryRow[]
+  requestHits: EntryRow[]
+  lookalikes: Array<LookalikeRelease & { baselineId: number; baselineNo: string }>
+  ok: boolean
+  message: string
+  reasons: string[]
+}
+
+/**
+ * 发布门禁：报告点「发布报告」置为已确认之前，必须存在与报告真正采用发行
+ * 精确一致的性能基线。旧的 includes 子串匹配会让 1.2.3 借用 11.2.3 的基线，
+ * 这里在动作层硬性拦截，并点名相近冒充版本。
+ */
+export function verifyReportPublication(report: EntryRow): ReportEvidenceCheck {
+  const adopted = resolveAdoptedRelease(report)
+  const reasons: string[] = []
+
+  if (adopted.mode === 'missing') {
+    return {
+      adopted,
+      baselineHits: [],
+      requestHits: [],
+      lookalikes: [],
+      ok: false,
+      message: '发布被拦截：报告缺少「覆盖版本」或「生效版本」，无法核对发行证据。',
+      reasons: ['缺少覆盖版本/生效版本'],
+    }
+  }
+
+  const baselines = listRows('baseline')
+  const waterfall = listRows('waterfall')
+  const baselineHits = baselines.filter((row) => evidenceMatchesAdopted(adopted, row['基线版本']))
+  const requestHits = waterfall.filter((row) => evidenceMatchesAdopted(adopted, row['生效版本']))
+  const lookalikes = findLookalikeReleases(adopted.release || adopted.declared, baselines.map((row) => ({ version: row['基线版本'] }))).map(
+    (item) => {
+      const matched = baselines.find((row) => canonicalRelease(row['基线版本']) === item.version)
+      return {
+        ...item,
+        baselineId: matched ? Number(matched.id) : 0,
+        baselineNo: matched ? String(matched['登记编号'] ?? '') : '',
+      }
+    },
+  )
+
+  const target = adopted.release || adopted.declared
+  if (baselineHits.length === 0) {
+    reasons.push(
+      adopted.mode === 'legacy-range'
+        ? `覆盖版本"${adopted.declared}"对应的同系列性能基线不存在，不能发布`
+        : `覆盖版本"${adopted.declared}"（采用发行 ${target}）在性能基线中没有精确一致的基线，不能发布`,
+    )
+    for (const item of lookalikes) reasons.push(item.reason)
+    reasons.push('实际发布不得用相近字符串冒充运行；请先登记精确发行的基线与实际请求，再走复测确认')
+    return {
+      adopted,
+      baselineHits,
+      requestHits,
+      lookalikes,
+      ok: false,
+      message: `发布被拦截：${reasons.join('；')}`,
+      reasons,
+    }
+  }
+
+  return {
+    adopted,
+    baselineHits,
+    requestHits,
+    lookalikes,
+    ok: true,
+    message: `发行"${target}"证据核对通过：精确基线 ${baselineHits.length} 条、对应实际请求 ${requestHits.length} 条，可发布并回写复测清单。`,
+    reasons: [],
+  }
 }
 
 export function aggregations(rows: EntryRow[]) {
@@ -106,6 +204,21 @@ export function detectAnomalies(rows: EntryRow[]): { rowId: number; message: str
   }
   for (const [title, count] of titles) {
     if (count > 1) anomalies.push({ rowId: 0, message: `报告标题"${title}"存在${count}份重复报告` })
+  }
+  // 错用证据检测：已确认报告若没有与采用发行精确一致的基线，
+  // 典型如 1.2.3 借用相近字符串 11.2.3 的基线，必须在异常面板点名。
+  for (const row of rows) {
+    if (String(row.status) !== '已确认') continue
+    const check = verifyReportPublication(row)
+    if (!check.ok) {
+      const lookalikeText = check.lookalikes.length
+        ? `；疑似相近版本 ${check.lookalikes.map((item) => `"${item.version}"`).join('、')} 不能作为证据`
+        : ''
+      anomalies.push({
+        rowId: Number(row.id),
+        message: `报告 ${String(row['登记编号'] ?? row.id)}「${String(row['报告标题'] ?? '')}」覆盖版本"${check.adopted.declared}"缺少精确一致的性能基线证据${lookalikeText}`,
+      })
+    }
   }
   return anomalies
 }

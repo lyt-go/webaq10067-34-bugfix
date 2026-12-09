@@ -2,6 +2,8 @@ import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
+import { verifyReportPublication } from '@/domain/report'
+import { recordBlockedPublish, syncRetestOnReportConfirm } from './retest-service'
 
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
 
@@ -67,6 +69,21 @@ export function runAction(key: string, id: number, action: string): ActionResult
       return { ok: false, message: hold.message }
     }
   }
+
+  // 报告发布门禁：覆盖版本必须有精确同一发行的性能基线，
+  // 禁止 1.2.3 借用相近字符串 11.2.3 的基线发布（错用证据事故修复）。
+  if (key === 'report' && action === '发布报告') {
+    const evidence = verifyReportPublication(rows[index])
+    if (!evidence.ok) {
+      try {
+        recordBlockedPublish(rows[index], evidence.message)
+      } catch {
+        // 审计留痕失败不应改变拦截结论
+      }
+      return { ok: false, message: evidence.message }
+    }
+  }
+
   const lastStatus = meta.statuses[meta.statuses.length - 1]
   const updated: EntryRow = {
     ...rows[index],
@@ -84,6 +101,14 @@ export function runAction(key: string, id: number, action: string): ActionResult
   }
   if (key === 'bundle' && action === '确认捆包') {
     syncChunksOnBundleConfirm(updated)
+  }
+  // 报告发布确认后，把与报告真正采用发行一致的复测清单回写到性能基线侧
+  if (key === 'report' && action === '发布报告') {
+    try {
+      syncRetestOnReportConfirm(updated)
+    } catch (error) {
+      console.error('回写性能基线复测清单失败', error)
+    }
   }
 
   return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」` }
